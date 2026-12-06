@@ -2809,8 +2809,9 @@ window.__ModuleLoader__.load({
               baseURL: String(draft.capture.llm?.baseURL ?? '').trim(),
               model: String(draft.capture.llm?.model ?? '').trim(),
               contextWindow: toInteger(draft.capture.llm?.contextWindow, 32768),
-              maxOutputTokens: toInteger(draft.capture.llm?.maxOutputTokens, 1600),
+              maxOutputTokens: toInteger(draft.capture.llm?.maxOutputTokens, 4096),
               timeoutMs: toInteger(draft.capture.llm?.timeoutMs, 80000),
+              reasoningEffort: String(draft.capture.llm?.reasoningEffort ?? '').trim(),
             },
             admission: {
               enabled: Boolean(draft.capture.admission?.enabled),
@@ -3463,7 +3464,7 @@ window.__ModuleLoader__.load({
             'summary',
             null,
             h('span', { className: 'dsh-memory-section-title' }, t('Automatic capture & LLM admission', '自动捕获与 LLM 准入')),
-            h('span', { className: 'dsh-memory-section-desc' }, t('Candidate extraction, the admission judge, budgets and periodic scan.', '候选抽取、自动准入判定、预算与周期扫描。')),
+            h('span', { className: 'dsh-memory-section-desc' }, t('Candidate extraction, the admission judge, budgets and periodic scan. Output limits apply to both the configured endpoint and the default-model fallback.', '候选抽取、自动准入判定、预算与周期扫描。输出限制对「配置的 OpenAI 兼容端点」和「回退到默认模型」两条路径都生效。')),
           ),
           h(
             'div',
@@ -3562,7 +3563,7 @@ window.__ModuleLoader__.load({
               value: numberOrEmpty(draft.capture.llm?.contextWindow),
               onChange: (event) => editNested('capture', 'llm', 'contextWindow', event.target.value),
             }),
-            h('label', null, t('Max output tokens', '最大输出 tokens')),
+            h('label', null, t('Max output tokens (both routes)', '最大输出 tokens（两条路径通用）')),
             h('input', {
               className: 'dsh-memory-input',
               type: 'number',
@@ -3570,13 +3571,20 @@ window.__ModuleLoader__.load({
               value: numberOrEmpty(draft.capture.llm?.maxOutputTokens),
               onChange: (event) => editNested('capture', 'llm', 'maxOutputTokens', event.target.value),
             }),
-            h('label', null, t('Request timeout (ms)', '请求超时（毫秒）')),
+            h('label', null, t('Request timeout (ms, both routes)', '请求超时（毫秒，两条路径通用）')),
             h('input', {
               className: 'dsh-memory-input',
               type: 'number',
               min: 1000,
               value: numberOrEmpty(draft.capture.llm?.timeoutMs),
               onChange: (event) => editNested('capture', 'llm', 'timeoutMs', event.target.value),
+            }),
+            h('label', null, t('Reasoning effort (empty = provider default)', '思考强度（留空 = provider 默认）')),
+            h('input', {
+              className: 'dsh-memory-input',
+              value: draft.capture.llm?.reasoningEffort ?? '',
+              placeholder: t('off / low / medium / high / max — provider-specific', 'off / low / medium / high / max，取决于 provider'),
+              onChange: (event) => editNested('capture', 'llm', 'reasoningEffort', event.target.value),
             }),
             h('label', null, t('Extraction debounce (ms)', '抽取防抖（毫秒）')),
             h('input', {

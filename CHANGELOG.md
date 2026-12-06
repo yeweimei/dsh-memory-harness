@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.0
+
+- Extraction limits now apply to **both** completion routes: the configured OpenAI-compatible endpoint and the agent-default-model fallback share `capture.llm.maxOutputTokens` (default raised 1600 → 4096; it is a cap, not a cost) and `capture.llm.timeoutMs` (default 80000 — the fallback used to hardcode 30 s).
+- New optional `capture.llm.reasoningEffort`: forwarded to the harness `llm.stream` fallback, and sent to the configured endpoint as `reasoning_effort` only when set (providers that reject the field are unaffected). Thinking models can be reined in with `off`/`low` instead of silently spending the whole output budget on reasoning.
+- Empty-content failures now report the effective model, `maxOutputTokens`, `reasoningEffort` and timeout; the fallback route throws on an empty answer instead of returning `''`, so extraction logs show the real cause.
+- Extracted the completion wiring into `lib/extract-llm.js` with unit tests (105 tests total).
+- Settings page: new “Reasoning effort” input; the output-limit labels now state they apply to both routes.
+
 ## 0.22.1
 
 - Fix the rule-layer capture feedback loop: harness-injected user-role context (memory recall, runtime context, agent instructions, skill catalogue, policy notices) was scanned as if the user had typed it, so a recalled pitfall that mentioned "pitfall/坑/教训" could be captured back as a new candidate, and an admitted echo would be recalled and re-captured again. Only messages whose `source.kind` is `user` are inspected now.

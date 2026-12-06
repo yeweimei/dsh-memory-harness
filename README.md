@@ -66,10 +66,10 @@ memory action=search query="部署方案" since=2026-01-01 until=2026-06-30
 dsh plugin --profile web add github:yeweimei/dsh-memory-harness
 ```
 
-或从 [Releases](https://github.com/yeweimei/dsh-memory-harness/releases) 下载 `dsh-memory-harness-0.22.1.tgz`：
+或从 [Releases](https://github.com/yeweimei/dsh-memory-harness/releases) 下载 `dsh-memory-harness-0.23.0.tgz`：
 
 ```bash
-dsh plugin --profile web add "file:/绝对路径/dsh-memory-harness-0.22.1.tgz"
+dsh plugin --profile web add "file:/绝对路径/dsh-memory-harness-0.23.0.tgz"
 ```
 
 也可以使用 DSH 的 Plugin Manager 安装 `dsh-memory-harness`。
@@ -189,7 +189,8 @@ jev:
 - 准入提示词是独立的 curator prompt（`lib/admission.js`）：要求逐候选项返回 `add/update/skip`、类别/作用域/重要度、置信度、目标记忆 id 与理由；`update` 的 targetId 必须来自插件提供的相似记忆列表，模型幻觉出的 id 会被降级为 `add`；低于 `capture.admission.minConfidence`（默认 0.7）的条目由准入直接判为 `skip`（dismissed，可在归档/忽略里恢复）；只有 LLM 调用失败或输出无法解析时候选才会留在「待确认」。
 - 准入默认开启，可配 `capture.admission.enabled`、`minConfidence`、`maxPerRun`（每轮最多几条）、`includeRules`（规则层候选是否也走准入）；每轮准入一次 LLM 调用，计入每日预算。
 - 预算：设置页可配 `capture.mode`、`extractEveryTurns`、`dailyTokenBudget`、`candidateTtlDays`；周期扫描受 `periodic.maxExtractionsPerDay` 限制。
-- 抽取模型（OpenAI 兼容 provider）：设置页填 **API URL / model / API Key / 上下文长度（tokens）/ 最大输出 / 超时**；API Key 存在凭证记录 `dsh-memory/extraction-api-key`，不落配置。留空 URL 或 model 时回退到当前会话默认模型；`extractDebounceMs` 把连续 dirty 回合合并成一次调用，`contextWindow` 决定送入抽取的 transcript 上限。
+- 抽取模型（OpenAI 兼容 provider）：设置页填 **API URL / model / API Key / 上下文长度（tokens）/ 最大输出 tokens / 请求超时（ms）/ 思考强度**；API Key 存在凭证记录 `dsh-memory/extraction-api-key`，不落配置。留空 URL 或 model 时回退到当前会话默认模型；`extractDebounceMs` 把连续 dirty 回合合并成一次调用，`contextWindow` 决定送入抽取的 transcript 上限。
+- 两条路径（配置的 OpenAI 兼容端点 / 回退到默认模型）共用同一组限制：`capture.llm.maxOutputTokens`（默认 4096，是上限不是成本）、`capture.llm.timeoutMs`（默认 80000）和可选的 `capture.llm.reasoningEffort`（留空 = provider 默认；配置端点会以 `reasoning_effort` 发送）。接思考型模型时，reasoning 会先占用输出预算：要么调大 `maxOutputTokens`，要么显式把思考强度设成 `off`/`low`，否则可能报 `extraction provider returned no content` 或 `extraction model returned no text`——错误信息里会带上当前生效的 maxOutputTokens / reasoningEffort 以便定位。
 - 试跑评估：面板「试跑抽取」/ RPC `previewExtraction` 对最新项目会话做一次 dry-run，返回抽取条目、transcript 字符数与耗时，不写候选；设置页显示自动候选接受率（active / active+dismissed）。
 - 面板操作：待确认条目可**编辑后接受**，也可接受 / 忽略 / 恢复；确认新项目摘要时会自动把旧摘要归档（`archived`，不再注入/检索）；「归档」标签展示 archived + superseded，可恢复；`/memory candidates|confirm <id>|dismiss <id>|archive <id>|restore <id>|history <id>|admit` 也可用。
 - 自动准入运行入口：面板「运行准入」按钮、RPC `admitNow`、`/memory admit`。
@@ -327,8 +328,9 @@ memory action=stats
         baseURL: ''           # 不内置地址；在设置页填写（输入框有示例）
         model: ''             # 不内置模型；在设置页填写
         contextWindow: 32768
-        maxOutputTokens: 3000
-        timeoutMs: 120000
+        maxOutputTokens: 4096 # 两条路径共用的输出上限（上限，不是成本）
+        timeoutMs: 80000      # 两条路径共用的请求超时
+        reasoningEffort: ''   # 留空 = provider 默认；思考型模型建议 off/low
       admission:
         enabled: true
         minConfidence: 0.7

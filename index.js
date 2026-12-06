@@ -13,6 +13,7 @@
  */
 import { MemoryService } from './lib/service.js'
 import { Extractor, authoredUserText } from './lib/extract.js'
+import { createLlmComplete } from './lib/extract-llm.js'
 import { createMemoryTool } from './lib/tool.js'
 import { registerCommands } from './lib/commands.js'
 import { registerCoreMemoryInjection, registerProactiveRecall } from './lib/inject.js'
@@ -309,86 +310,6 @@ export async function apply(ctx, rawConfig) {
       clearTimeout(initial)
     }
   })
-}
-
-/**
- * Extraction completion: prefer the configured OpenAI-compatible provider, and
- * fall back to the agent default model when no endpoint is configured.
- */
-function createLlmComplete(ctx, service) {
-  return async ({ system, user, signal }) => {
-    const extraction = service.config.capture.llm
-    if (extraction.baseURL !== '' && extraction.model !== '') {
-      const apiKey = await service.extractionApiKey()
-      return callOpenAiCompatible(extraction, apiKey, { system, user, signal })
-    }
-    const llm = ctx.get('llm')
-    if (llm === undefined || typeof llm.stream !== 'function') {
-      throw new Error('no extraction provider is configured and the llm service is unavailable')
-    }
-    const selection = ctx.get('agentDefaultModel')?.currentSelection?.()
-    if (selection === undefined || selection === null || selection.provider === undefined) {
-      throw new Error('no extraction provider is configured and no default model selection is available')
-    }
-    const chunks = llm.stream({
-      provider: selection.provider,
-      model: selection.model,
-      system,
-      messages: [{ role: 'user', content: [{ type: 'text', text: user }] }],
-      maxTokens: 1600,
-      signal: signal ?? AbortSignal.timeout(30000),
-    })
-    let text = ''
-    for await (const chunk of chunks) {
-      if (chunk.type === 'text-delta') text += chunk.text
-      else if (chunk.type === 'finish' && (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted')) {
-        throw new Error(`model call ended with ${chunk.reason.kind}`)
-      }
-    }
-    return text
-  }
-}
-
-async function callOpenAiCompatible(config, apiKey, { system, user, signal }) {
-  const endpoint = /\/chat\/completions$/i.test(config.baseURL)
-    ? config.baseURL
-    : `${config.baseURL}/chat/completions`
-  const timeout = AbortSignal.timeout(config.timeoutMs)
-  const composite = signal === undefined ? timeout : AbortSignal.any([signal, timeout])
-  const headers = { 'content-type': 'application/json' }
-  if (apiKey !== '') headers.authorization = `Bearer ${apiKey}`
-  const startedAt = Date.now()
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      model: config.model,
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ],
-      max_tokens: config.maxOutputTokens,
-      temperature: 0.2,
-      stream: false,
-    }),
-    signal: composite,
-  })
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '')
-    throw new Error(`extraction provider returned ${response.status} after ${Date.now() - startedAt}ms: ${detail.slice(0, 240)}`)
-  }
-  let body
-  try {
-    body = await response.json()
-  } catch (error) {
-    throw new Error(`extraction provider returned invalid JSON: ${String(error)}`)
-  }
-  const message = body?.choices?.[0]?.message
-  const content = typeof message?.content === 'string' ? message.content.trim() : ''
-  if (content !== '') return content
-  const reasoning = typeof message?.reasoning_content === 'string' ? message.reasoning_content.trim() : ''
-  if (reasoning !== '') return reasoning
-  throw new Error('extraction provider returned no content (maybe the output token budget was consumed by reasoning)')
 }
 
 function contentText(content) {
