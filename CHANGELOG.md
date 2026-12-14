@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.1
+
+- Fix dark-mode contrast in the Memory UI: primary buttons, selected dock controls, and Jev submit now use the theme's `label-primary-foreground` token instead of hardcoded white text.
+- Switch knobs now contrast against both checked and unchecked tracks in light and dark themes.
+- Add placeholder color token for settings inputs.
+
 ## 0.23.0
 
 - Extraction limits now apply to **both** completion routes: the configured OpenAI-compatible endpoint and the agent-default-model fallback share `capture.llm.maxOutputTokens` (default raised 1600 → 4096; it is a cap, not a cost) and `capture.llm.timeoutMs` (default 80000 — the fallback used to hardcode 30 s).
