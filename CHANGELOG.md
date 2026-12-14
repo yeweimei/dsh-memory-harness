@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.22.1
+## 0.23.1
 
 - Fix dark-mode contrast in the Memory UI: primary buttons, selected dock controls, and Jev submit now use the theme's `label-primary-foreground` token instead of hardcoded white text.
 - Switch knobs now contrast against both checked and unchecked tracks in light and dark themes.
